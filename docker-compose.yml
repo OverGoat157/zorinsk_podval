@@ -1,0 +1,46 @@
+version: "3.9"
+
+services:
+  # ── Go backend (NBIO HTTP server) ──────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hozshop_backend
+    restart: unless-stopped
+    environment:
+      - SABY_LOGIN=${SABY_LOGIN}
+      - SABY_PASSWORD=${SABY_PASSWORD}
+      - SABY_API_URL=${SABY_API_URL:-https://online.sbis.ru}
+      - SERVER_PORT=8080
+      - CACHE_TTL_PRODUCTS=${CACHE_TTL_PRODUCTS:-300}
+      - CACHE_TTL_STOCK=${CACHE_TTL_STOCK:-60}
+      - CORS_ORIGIN=http://localhost:8090
+      - MOCK_MODE=${MOCK_MODE:-true}
+    expose:
+      - "8080"
+    networks:
+      - hozshop_net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── Vue 3 frontend (nginx SPA + API proxy) ─────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: hozshop_frontend
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    depends_on:
+      - backend
+    networks:
+      - hozshop_net
+
+networks:
+  hozshop_net:
+    driver: bridge
